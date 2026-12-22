@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0e0d16">
-<title>SnapNote — Idea Capture Space</title>
+<title>Snapdev — Idea Capture Space</title>
 <style>
   :root {
     --bg: #0e0d16;
@@ -786,7 +786,7 @@
       </div>
       <div class="status" id="shareStatus">share</div>
     </div>
-    <div class="subhead" style="text-align:center; margin:14px 0 0;">HEAVY era · Road B · Trophy Wall · v83</div>
+    <div class="subhead" style="text-align:center; margin:14px 0 0;">HEAVY era · Road B · Trophy Wall · v84-dev</div>
     <button id="globalClose">Close</button>
   </div>
 </div>
@@ -904,7 +904,7 @@
 
 
 // ---------- SETTINGS ----------
-  const SETTINGS_KEY = 'snapnote_settings_v1';
+  const SETTINGS_KEY = 'snapdev_settings_v1';
     let settings = { cols: 3, shortcuts: false, layout: 'auto', ringStyle: 'vivid' };
       // ITEM 5 — ring palettes per style. Vivid = loud heir-of-glow; Muted = professional
   // rim-lighting; Bar skips rings entirely and revives the health bar at the card's foot.
@@ -986,7 +986,7 @@
     { id:'fam',   name:'Family',          emoji:'👨‍👩‍👧' },
     { id:'proj',  name:'Projects',        emoji:'🛠️' },
   ];
-  const CATS_KEY = 'snapnote_cats_v1';
+  const CATS_KEY = 'snapdev_cats_v1';
 function loadCats(){
     const saved = localStorage.getItem(CATS_KEY);
     if(saved){ try { CATS = JSON.parse(saved); } catch(e){} }
@@ -1012,7 +1012,7 @@ function loadCats(){
   loadCats();
   loadSettings();
  let notes = [];
-  const NOTES_KEY = 'snapnote_notes_v1';
+  const NOTES_KEY = 'snapdev_notes_v1';
 
  // ---------- SCHEMA v3: unique note IDs ----------
   let nidCounter = 0;
