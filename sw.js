@@ -2,7 +2,7 @@
 // cache fallback (offline launch still works). Version bumps on each deploy
 // purge the old cache automatically.
 
-const CACHE_NAME = 'snapdev-v3';   // v85-dev Stage B deploy — old cache purged on activate
+const CACHE_NAME = 'snapdev-v4';   // v85-dev Stage B deploy — old cache purged on activate
 
 self.addEventListener('install', e => {
   self.skipWaiting();   // new worker activates immediately, doesn't wait for old pages to close
