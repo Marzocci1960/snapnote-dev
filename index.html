@@ -604,7 +604,10 @@
   /* ---------- STAGE B · B1 — ZOOM CAMERA (v85-dev) ---------- */
   #space { display: block; }                              /* camera world: #world carries the origin */
   #world { transform-origin: 0 0; width: 100%; will-change: transform; }
-    #space { touch-action: pan-x pan-y; }                   /* pinch belongs to the camera in World; in Fit it's swallowed — no browser page zoom (T12) */
+  #space { touch-action: pan-x pan-y; }                   /* pinch belongs to the camera in World; in Fit it's swallowed — no browser page zoom (T12) */
+  body.cam-world #space { touch-action: none; overflow: hidden; cursor: grab; }   /* B3: World is a camera — pan is ours, no native scroll */
+  body.cam-world #space.cam-panning { cursor: grabbing; }
+  @media (max-width: 700px){ #camIn, #camOut, #camFit, #camReadout { display: none; } }   /* B3: UPP dock = toggle + degree chip only */
   body.in-detail #camDock { display: none; }
   #camDock { position: fixed; right: 18px; bottom: 18px; z-index: 30;
              display: flex; flex-direction: column; align-items: center; gap: 8px; }
@@ -836,7 +839,7 @@
       </div>
       <div class="status" id="shareStatus">share</div>
     </div>
-    <div class="subhead" style="text-align:center; margin:14px 0 0;">HEAVY era · Stage B · Zoom camera · v86-dev</div>
+    <div class="subhead" style="text-align:center; margin:14px 0 0;">HEAVY era · Stage B · Zoom camera · v87-dev</div>
     <button id="globalClose">Close</button>
   </div>
 </div>
@@ -1258,8 +1261,8 @@ function loadCats(){
       el.style.animationDelay = (i*0.08)+'s';
       el.tabIndex = 0;
       el.setAttribute('role','button');
-      el.dataset.catId = c.id;
-      el.draggable = true;
+         el.dataset.catId = c.id;
+      el.draggable = (camMode() !== 'world');   // B3: reorder is Fit-mode work; World is read-the-landscape
       el.innerHTML = `
         <div class="heat"></div>
 
@@ -1356,6 +1359,7 @@ function loadCats(){
   });
     // ---------- DRAG & DROP REORDER ----------
   grid.addEventListener('dragstart', e=>{
+    if(camMode() === 'world'){ e.preventDefault(); return; }
     const cardEl = e.target.closest('.cat');
     if(!cardEl || cardEl.classList.contains('addCard')){ e.preventDefault(); return; }
     cardEl.classList.add('dragging');
@@ -1743,7 +1747,7 @@ notesList.addEventListener('dragend', ()=>{
     closeSettings();
     document.body.classList.remove('in-detail');
     detailEl.classList.remove('show');
-    spaceEl.style.display='flex';
+    spaceEl.style.display='';
     camLayout();
     requestAnimationFrame(()=> spaceEl.style.opacity=1);
     currentCat=null;
@@ -2612,28 +2616,44 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
   }
   document.getElementById('rowShare').onclick = shareBackup;
 
-  // ---------- STAGE B · B1 — ZOOM CAMERA (v85-dev) ----------
-  // CSS transform camera on #world: 0.25x–3x, focal-point zoom, two modes.
-  // Fit   = the auto-fit home (camera asleep, 1x).
-  // World = camera on; zoom is remembered across reloads (settings.zoom).
+
+
+
+
+
+  // ---------- STAGE B · B1–B3 — CAMERA (v87-dev) ----------
+  // World = one transform on #world: translate(tx,ty) scale(z). Pan is the translate; zoom is
+  // focal-point math on that transform. No native scroll in World, so the browser never clamps
+  // underneath us (the B2 zoom-out top-left slide is gone).
+  // Fit = the native-scroll home, camera off — the certified app.
   const worldEl = document.getElementById('world');
   const camToggle = document.getElementById('camToggle');
   const camReadout = document.getElementById('camReadout');
   const CAM_MIN = 0.25, CAM_MAX = 3;
-  let camZ = 1;
-
-  function camMode(){ return settings.zoomMode === 'world' ? 'world' : 'fit'; }
   const CAM_ICO_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15 L4 20 M4 20 h5 M4 20 v-5 M15 9 L20 4 M20 4 h-5 M20 4 v5"/></svg>';
   const CAM_ICO_IN  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4 L9 9 M9 9 H4 M9 9 V4 M20 20 L15 15 M15 15 H20 M15 15 V20"/></svg>';
+  let camX = 0, camY = 0, camZ = 1;
+
+  function camMode(){ return settings.zoomMode === 'world' ? 'world' : 'fit'; }
   function camLayout(){ worldEl.style.width = spaceEl.clientWidth + 'px'; }
-  function camPaint(){
-    camZ = Math.min(CAM_MAX, Math.max(CAM_MIN, camZ));
-    worldEl.style.transform = (camMode() === 'world') ? 'scale(' + camZ + ')' : '';
-    document.body.classList.toggle('cam-world', camMode() === 'world');
-       camToggle.innerHTML = camMode() === 'world' ? CAM_ICO_IN : CAM_ICO_OUT;
-    camToggle.title = camMode() === 'world' ? 'Camera — World (tap for Fit)' : 'Camera — Fit (tap to enter World)';
+  function camClamp(){
+    const vw = spaceEl.clientWidth, vh = spaceEl.clientHeight;
+    const W = worldEl.offsetWidth * camZ, H = worldEl.offsetHeight * camZ;
+    camX = (W <= vw) ? (vw - W) / 2 : Math.min(0, Math.max(vw - W, camX));   // smaller than the screen → centre it
+    camY = (H <= vh) ? (vh - H) / 2 : Math.min(0, Math.max(vh - H, camY));
+  }
+  function camHome(){ camX = (spaceEl.clientWidth - worldEl.offsetWidth * camZ) / 2; camY = 0; }   // centred across, top
+  function camApply(){
+    const on = (camMode() === 'world');
+    if(on){
+      camClamp();
+      worldEl.style.transform = 'translate(' + Math.round(camX) + 'px,' + Math.round(camY) + 'px) scale(' + camZ + ')';
+    } else worldEl.style.transform = '';
+    document.body.classList.toggle('cam-world', on);
+    camToggle.innerHTML = on ? CAM_ICO_IN : CAM_ICO_OUT;
+    camToggle.title = on ? 'Camera — World (tap for Fit)' : 'Camera — Fit (tap to enter World)';
     camToggle.classList.toggle('pulse', !settings.zoomSeen);
-       if(camReadout) camReadout.textContent = Math.round(camZ * 100) + '%';
+    if(camReadout) camReadout.textContent = Math.round(camZ * 100) + '%';
     camTiltPaint();
   }
   function camSetZoom(nz, cx, cy){
@@ -2641,15 +2661,13 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     nz = Math.min(CAM_MAX, Math.max(CAM_MIN, nz));
     if(Math.abs(nz - camZ) < 0.001) return;
     if(cx === undefined){ cx = spaceEl.clientWidth / 2; cy = spaceEl.clientHeight / 2; }
-    const wx = (spaceEl.scrollLeft + cx) / camZ;   // content point under the focal cursor, before
-    const wy = (spaceEl.scrollTop + cy) / camZ;
+    const wx = (cx - camX) / camZ, wy = (cy - camY) / camZ;   // world point under the focal cursor, before
     camZ = nz;
-    camPaint();
-    spaceEl.scrollLeft = wx * camZ - cx;           // ...same point under the cursor, after
-    spaceEl.scrollTop = wy * camZ - cy;
+    camX = cx - wx * camZ; camY = cy - wy * camZ;             // ...same point under the cursor, after
+    camApply();
     settings.zoom = camZ; saveSettings();
   }
-    function camReset(){ camZ = 1; camPaint(); spaceEl.scrollLeft = 0; spaceEl.scrollTop = 0; settings.zoom = 1; saveSettings(); }
+  function camReset(){ camZ = 1; camHome(); settings.zoom = 1; saveSettings(); camApply(); }
 
   // ---------- B2 — PITCH: tilt paint + level mountains ----------
   function camTiltPaint(){
@@ -2696,55 +2714,106 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     settings.zoomMode = next;
     settings.zoomSeen = true;                 // pulse retires after the first deliberate tap
     saveSettings();
-    if(next === 'world'){ camZ = (typeof settings.zoom === 'number') ? settings.zoom : 1; }   // World remembers
-    else { camZ = 1; spaceEl.scrollLeft = 0; spaceEl.scrollTop = 0; settings.zoom = 1; saveSettings(); }  // Fit resets
-      camPaint();
-    renderSpace();               // B2: build/tear down mountains for the mode we just entered
+    spaceEl.scrollLeft = 0; spaceEl.scrollTop = 0;
+    if(next === 'world'){
+      camZ = (typeof settings.zoom === 'number') ? Math.min(CAM_MAX, Math.max(CAM_MIN, settings.zoom)) : 1;   // World remembers zoom
+      camHome();                              // pan always starts home (never dropped into a corner)
+    } else {
+      camZ = 1; camX = 0; camY = 0;           // Fit resets
+      settings.zoom = 1; saveSettings();
+    }
+    camApply();
+    renderSpace();               // B2: build/tear down mountains + draggable flags for the mode we just entered
   }
   camToggle.onclick = camToggleMode;
   document.getElementById('camIn').onclick = ()=> camSetZoom(camZ * 1.25);
   document.getElementById('camOut').onclick = ()=> camSetZoom(camZ / 1.25);
-  document.getElementById('camFit').onclick = ()=> camReset();
+  document.getElementById('camFit').onclick = camReset;
 
-  // wheel + pinch: Ctrl/⌘ + wheel (also trackpad pinch) zooms about the cursor; plain wheel still scrolls.
+  // wheel: Alt = tilt · Ctrl/⌘ (or trackpad pinch) = zoom-to-cursor · plain = pan (World has no native scroll)
   spaceEl.addEventListener('wheel', e=>{
-    if(camMode() === 'world' && e.altKey){ e.preventDefault(); camTiltSet((settings.tilt || 0) - e.deltaY * 0.05, true); return; }
-    if(camMode() !== 'world' || !(e.ctrlKey || e.metaKey)) return;
+    if(camMode() !== 'world') return;         // Fit: the browser scrolls as always
     e.preventDefault();
-    const r = spaceEl.getBoundingClientRect();
-    camSetZoom(camZ * Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top);
+    if(e.altKey){ camTiltSet((settings.tilt || 0) - e.deltaY * 0.05, true); return; }
+    if(e.ctrlKey || e.metaKey){
+      const r = spaceEl.getBoundingClientRect();
+      camSetZoom(camZ * Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top);
+      return;
+    }
+    camX -= e.deltaX; camY -= e.deltaY;
+    camApply();
   }, { passive: false });
 
-  // two-finger pinch (phones/tablets): finger distance scales the camera about the pinch midpoint.
-  let pinchStart = null;
+  // mouse grab-pan on the background (cards keep their own click meaning)
+  let panDrag = null;
+  spaceEl.addEventListener('mousedown', e=>{
+    if(camMode() !== 'world' || e.button !== 0) return;
+    if(e.target.closest('.cat')) return;
+    panDrag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY };
+    spaceEl.classList.add('cam-panning');
+    e.preventDefault();
+  });
+  window.addEventListener('mousemove', e=>{
+    if(!panDrag) return;
+    camX = panDrag.cx + (e.clientX - panDrag.x);
+    camY = panDrag.cy + (e.clientY - panDrag.y);
+    camApply();
+  });
+  window.addEventListener('mouseup', ()=>{ if(panDrag){ panDrag = null; spaceEl.classList.remove('cam-panning'); } });
+
+  // touch: one finger = pan · two fingers = pinch zoom (B3: the two-finger tilt gesture is retired)
+  let pinchStart = null, panTouch = null, panMoved = 0;
   spaceEl.addEventListener('touchstart', e=>{
     if(camMode() !== 'world') return;
+    panMoved = 0;
     if(e.touches.length === 2){
       const a = e.touches[0], b = e.touches[1];
-        pinchStart = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: camZ,
-                     y: (a.clientY + b.clientY) / 2, t: (settings.tilt || 0) };
-    } else pinchStart = null;
+      pinchStart = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: camZ };
+      panTouch = null;
+    } else if(e.touches.length === 1){
+      panTouch = { x: e.touches[0].clientX, y: e.touches[0].clientY, cx: camX, cy: camY };
+      pinchStart = null;
+    } else { pinchStart = null; panTouch = null; }
   }, { passive: true });
   spaceEl.addEventListener('touchmove', e=>{
     if(e.touches.length === 2 && camMode() !== 'world'){ e.preventDefault(); return; }   // T12: Fit ignores pinch — no page zoom
-    if(camMode() !== 'world' || !pinchStart || e.touches.length !== 2) return;
-    e.preventDefault();
-    const a = e.touches[0], b = e.touches[1];
-    const r = spaceEl.getBoundingClientRect();
-       camSetZoom(pinchStart.z * (Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinchStart.d),
-               (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
-    camTiltSet(pinchStart.t + ((a.clientY + b.clientY) / 2 - pinchStart.y) * 0.25, false);   // B2: vertical drift tips the map
+    if(camMode() !== 'world') return;
+    if(e.touches.length === 2 && pinchStart){
+      e.preventDefault();
+      const a = e.touches[0], b = e.touches[1];
+      const r = spaceEl.getBoundingClientRect();
+      camSetZoom(pinchStart.z * (Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinchStart.d),
+                 (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
+      return;
+    }
+    if(e.touches.length === 1 && panTouch){
+      e.preventDefault();
+      const dx = e.touches[0].clientX - panTouch.x, dy = e.touches[0].clientY - panTouch.y;
+      panMoved = Math.max(panMoved, Math.abs(dx) + Math.abs(dy));
+      camX = panTouch.cx + dx;
+      camY = panTouch.cy + dy;
+      camApply();
+    }
   }, { passive: false });
-  spaceEl.addEventListener('touchend', e=>{ if(e.touches.length < 2){ if(pinchStart) saveSettings(); pinchStart = null; } }, { passive: true });
-   spaceEl.addEventListener('touchcancel', ()=>{ pinchStart = null; }, { passive: true });
+  spaceEl.addEventListener('touchend', e=>{
+    if(e.touches.length < 2) pinchStart = null;
+    if(e.touches.length === 0) panTouch = null;
+  }, { passive: true });
+  spaceEl.addEventListener('touchcancel', ()=>{ pinchStart = null; panTouch = null; }, { passive: true });
   grid.addEventListener('touchmove', e=>{ if(e.touches.length === 2 && camMode() !== 'world') e.preventDefault(); }, { passive: false });
+  spaceEl.addEventListener('click', e=>{           // a pan that ended on a card must not open it
+    if(panMoved > 8){ e.stopPropagation(); e.preventDefault(); }
+    panMoved = 0;
+  }, true);
 
-  window.addEventListener('resize', ()=>{ camLayout(); });
+  window.addEventListener('resize', ()=>{ camLayout(); camApply(); });
   camLayout();
-  camZ = (camMode() === 'world' && typeof settings.zoom === 'number') ? Math.min(CAM_MAX, Math.max(CAM_MIN, settings.zoom)) : 1;
-  camPaint();
-
   renderSpace();
+  if(camMode() === 'world'){
+    camZ = (typeof settings.zoom === 'number') ? Math.min(CAM_MAX, Math.max(CAM_MIN, settings.zoom)) : 1;
+    camHome();
+  }
+  camApply();
 
 </script>
 <script>
