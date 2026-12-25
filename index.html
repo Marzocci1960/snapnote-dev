@@ -616,8 +616,9 @@
   #camZoom #camFit { font-size: 11px; font-weight: 600; color: var(--muted); }
   #camReadout { font-size: 10px; color: var(--muted); text-align: center; min-width: 40px; }
   #camToggle { width: 46px; height: 46px; border-radius: 50%; border: 1.5px solid rgba(109,74,255,.55);
-               background: var(--panel2); color: var(--accent); font-size: 18px; font-weight: 700; cursor: pointer;
-               display: flex; align-items: center; justify-content: center; transition: transform .15s, border-color .15s; }
+               background: var(--panel2); color: var(--accent); font-size: 24px; font-weight: 700; cursor: pointer;
+               display: flex; align-items: center; justify-content: center; line-height: 1; padding: 0;
+               transition: transform .15s, border-color .15s; }
   #camToggle:hover { transform: scale(1.06); border-color: var(--accent); }
   #camToggle.pulse { animation: camPulse 1.7s ease-in-out infinite; }
   @keyframes camPulse {
