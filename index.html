@@ -627,6 +627,23 @@
     0%, 100% { box-shadow: 0 0 0 0 rgba(109,74,255,0); }
     50%      { box-shadow: 0 0 0 8px rgba(109,74,255,.18); }
   }
+
+  @media (prefers-reduced-motion: reduce){ #camToggle.pulse { animation: none; } }
+
+  /* ---------- STAGE B · B2 — PITCH (v86-dev) ---------- */
+  body.cam-pitch #space { perspective: 1200px; perspective-origin: 50% 25%; }
+  body.cam-pitch #world { transform-style: preserve-3d; }
+  body.cam-pitch #grid  { transform-origin: 50% 0; transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+  body.cam-pitch .cat   { transform-style: preserve-3d; overflow: visible; }
+  .mtns { position: absolute; inset: 0; pointer-events: none; transform-style: preserve-3d; z-index: 3; }
+  .mtnCol { position: absolute; bottom: 12%; width: clamp(7px, 2.6cqw, 13px);
+            transform-origin: 50% 100%; transform: translateX(-50%) rotateX(-90deg);
+            display: flex; flex-direction: column-reverse; overflow: hidden;
+            border-radius: 4px 4px 0 0; box-shadow: 0 0 12px rgba(0,0,0,.5); }
+  .mtnSeg { flex: 1 1 0; min-height: 3px; }
+  @media (max-width: 700px){ .mtnCol { box-shadow: none; } }   /* UPP lightweight variant */
+</style>
+
   @media (prefers-reduced-motion: reduce){ #camToggle.pulse { animation: none; } }
 </style>
 </style>
@@ -819,7 +836,7 @@
       </div>
       <div class="status" id="shareStatus">share</div>
     </div>
-    <div class="subhead" style="text-align:center; margin:14px 0 0;">HEAVY era · Stage B · Zoom camera · v85-dev</div>
+    <div class="subhead" style="text-align:center; margin:14px 0 0;">HEAVY era · Stage B · Zoom camera · v86-dev</div>
     <button id="globalClose">Close</button>
   </div>
 </div>
@@ -928,7 +945,8 @@
   <div id="camZoom">
     <button id="camIn" title="Zoom in">＋</button>
     <button id="camOut" title="Zoom out">－</button>
-    <button id="camFit" title="Back to 1×">1×</button>
+      <button id="camFit" title="Back to 1×">1×</button>
+    <button id="camPitch" title="Pitch — tilt the map">0°</button>
     <div id="camReadout">100%</div>
   </div>
    <button id="camToggle" title="Camera — Fit / World"></button>
@@ -1309,6 +1327,7 @@ function loadCats(){
 
 
         
+        if((settings.tilt || 0) > 0 && camMode() === 'world') buildMountains(el, cnts, total);
       grid.appendChild(el);
   });
     const add = document.createElement('div');
@@ -1318,9 +1337,10 @@ function loadCats(){
     grid.appendChild(add);
   }
 
-   grid.addEventListener('click', e=>{
+     grid.addEventListener('click', e=>{
     const cardEl = e.target.closest('.cat');
     if(!cardEl) return;
+    if(camMode() === 'world' && (settings.tilt || 0) > 0){ camTiltSet(0, true); return; }   // B2: deep tilt = read the landscape; first tap flattens
     if(cardEl.classList.contains('addCard')){ openNewCat(); return; }
     const found = CATS.find(c => c.id === cardEl.dataset.catId);
     if(found) openCat(found);
@@ -2613,7 +2633,8 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
        camToggle.innerHTML = camMode() === 'world' ? CAM_ICO_IN : CAM_ICO_OUT;
     camToggle.title = camMode() === 'world' ? 'Camera — World (tap for Fit)' : 'Camera — Fit (tap to enter World)';
     camToggle.classList.toggle('pulse', !settings.zoomSeen);
-    if(camReadout) camReadout.textContent = Math.round(camZ * 100) + '%';
+       if(camReadout) camReadout.textContent = Math.round(camZ * 100) + '%';
+    camTiltPaint();
   }
   function camSetZoom(nz, cx, cy){
     if(camMode() !== 'world') return;
@@ -2628,7 +2649,48 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     spaceEl.scrollTop = wy * camZ - cy;
     settings.zoom = camZ; saveSettings();
   }
-  function camReset(){ camZ = 1; camPaint(); spaceEl.scrollLeft = 0; spaceEl.scrollTop = 0; settings.zoom = 1; saveSettings(); }
+    function camReset(){ camZ = 1; camPaint(); spaceEl.scrollLeft = 0; spaceEl.scrollTop = 0; settings.zoom = 1; saveSettings(); }
+
+  // ---------- B2 — PITCH: tilt paint + level mountains ----------
+  function camTiltPaint(){
+    const t = (camMode() === 'world') ? Math.max(0, Math.min(55, settings.tilt || 0)) : 0;
+    document.body.classList.toggle('cam-pitch', t > 0);
+    grid.style.transform = t > 0 ? 'rotateX(' + t + 'deg)' : '';
+    const b = document.getElementById('camPitch');
+    if(b) b.textContent = Math.round(t) + '°';
+  }
+  function camTiltSet(t, commit){
+    const prev = settings.tilt || 0;
+    settings.tilt = Math.max(0, Math.min(55, t));
+    camTiltPaint();
+    if((prev === 0) !== (settings.tilt === 0)) renderSpace();   // slabs appear/disappear on the flat↔pitched crossing
+    if(commit) saveSettings();
+  }
+  function buildMountains(el, cnts, total){
+    if(!total) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'mtns';
+    const live = cnts.filter(e => e.n > 0);
+    const unit = Math.max(6, Math.min(18, 110 / Math.max(total, 1)));
+    const col = document.createElement('div');
+    col.className = 'mtnCol';
+    col.style.left = '78%';
+    col.style.height = Math.min(120, total * unit) + 'px';
+    live.forEach(e=>{
+      const seg = document.createElement('div');
+      seg.className = 'mtnSeg';
+      seg.style.flexGrow = e.n;
+      seg.style.background = (settings.ringStyle === 'muted') ? dimHex(e.l.color) : e.l.color;
+      col.appendChild(seg);
+    });
+    wrap.appendChild(col);
+    el.appendChild(wrap);
+  }
+  document.getElementById('camPitch').onclick = ()=>{
+    if(camMode() !== 'world') camToggleMode();                 // pitch lives in World only
+    const cur = settings.tilt || 0;
+    camTiltSet(cur === 0 ? 30 : (cur < 45 ? 50 : 0), true);
+  };
   function camToggleMode(){
     const next = (camMode() === 'world') ? 'fit' : 'world';
     settings.zoomMode = next;
@@ -2636,7 +2698,8 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     saveSettings();
     if(next === 'world'){ camZ = (typeof settings.zoom === 'number') ? settings.zoom : 1; }   // World remembers
     else { camZ = 1; spaceEl.scrollLeft = 0; spaceEl.scrollTop = 0; settings.zoom = 1; saveSettings(); }  // Fit resets
-    camPaint();
+      camPaint();
+    renderSpace();               // B2: build/tear down mountains for the mode we just entered
   }
   camToggle.onclick = camToggleMode;
   document.getElementById('camIn').onclick = ()=> camSetZoom(camZ * 1.25);
@@ -2645,6 +2708,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
 
   // wheel + pinch: Ctrl/⌘ + wheel (also trackpad pinch) zooms about the cursor; plain wheel still scrolls.
   spaceEl.addEventListener('wheel', e=>{
+    if(camMode() === 'world' && e.altKey){ e.preventDefault(); camTiltSet((settings.tilt || 0) - e.deltaY * 0.05, true); return; }
     if(camMode() !== 'world' || !(e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
     const r = spaceEl.getBoundingClientRect();
@@ -2657,7 +2721,8 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     if(camMode() !== 'world') return;
     if(e.touches.length === 2){
       const a = e.touches[0], b = e.touches[1];
-      pinchStart = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: camZ };
+        pinchStart = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: camZ,
+                     y: (a.clientY + b.clientY) / 2, t: (settings.tilt || 0) };
     } else pinchStart = null;
   }, { passive: true });
   spaceEl.addEventListener('touchmove', e=>{
@@ -2666,10 +2731,11 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     e.preventDefault();
     const a = e.touches[0], b = e.touches[1];
     const r = spaceEl.getBoundingClientRect();
-    camSetZoom(pinchStart.z * (Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinchStart.d),
+       camSetZoom(pinchStart.z * (Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinchStart.d),
                (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
+    camTiltSet(pinchStart.t + ((a.clientY + b.clientY) / 2 - pinchStart.y) * 0.25, false);   // B2: vertical drift tips the map
   }, { passive: false });
-  spaceEl.addEventListener('touchend', e=>{ if(e.touches.length < 2) pinchStart = null; }, { passive: true });
+  spaceEl.addEventListener('touchend', e=>{ if(e.touches.length < 2){ if(pinchStart) saveSettings(); pinchStart = null; } }, { passive: true });
    spaceEl.addEventListener('touchcancel', ()=>{ pinchStart = null; }, { passive: true });
   grid.addEventListener('touchmove', e=>{ if(e.touches.length === 2 && camMode() !== 'world') e.preventDefault(); }, { passive: false });
 
