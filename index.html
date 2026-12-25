@@ -598,6 +598,34 @@
     opacity: 0; pointer-events: none; transition: all .3s; z-index: 60;
   }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ---------- STAGE B · B1 — ZOOM CAMERA (v85-dev) ---------- */
+  #space { display: block; }                              /* camera world: #world carries the origin */
+  #world { transform-origin: 0 0; width: 100%; will-change: transform; }
+  body.cam-world #space { touch-action: pan-x pan-y; }    /* two-finger pinch belongs to the camera */
+  body.in-detail #camDock { display: none; }
+  #camDock { position: fixed; right: 18px; bottom: 18px; z-index: 30;
+             display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #camZoom { display: none; flex-direction: column; align-items: stretch; gap: 6px; }
+  body.cam-world #camZoom { display: flex; }
+  #camZoom button { width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12);
+                    background: rgba(30,29,49,.85); color: var(--text); font-size: 18px; font-weight: 700; cursor: pointer; }
+  #camZoom button:hover { border-color: var(--accent); }
+  #camZoom #camFit { font-size: 11px; font-weight: 600; color: var(--muted); }
+  #camReadout { font-size: 10px; color: var(--muted); text-align: center; min-width: 40px; }
+  #camToggle { width: 46px; height: 46px; border-radius: 50%; border: 1.5px solid rgba(109,74,255,.55);
+               background: var(--panel2); color: var(--accent); font-size: 18px; font-weight: 700; cursor: pointer;
+               display: flex; align-items: center; justify-content: center; transition: transform .15s, border-color .15s; }
+  #camToggle:hover { transform: scale(1.06); border-color: var(--accent); }
+  #camToggle.pulse { animation: camPulse 1.7s ease-in-out infinite; }
+  @keyframes camPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(109,74,255,0); }
+    50%      { box-shadow: 0 0 0 8px rgba(109,74,255,.18); }
+  }
+  @media (prefers-reduced-motion: reduce){ #camToggle.pulse { animation: none; } }
+</style>
 </style>
 </head>
 <body>
@@ -609,7 +637,7 @@
 </header>
 
 <div id="space">
-  <div id="grid"></div>
+  <div id="world"><div id="grid"></div></div>
 </div>
 
 <div id="detail">
@@ -788,7 +816,7 @@
       </div>
       <div class="status" id="shareStatus">share</div>
     </div>
-    <div class="subhead" style="text-align:center; margin:14px 0 0;">HEAVY era · Road B · Trophy Wall · v84-dev</div>
+    <div class="subhead" style="text-align:center; margin:14px 0 0;">HEAVY era · Stage B · Zoom camera · v85-dev</div>
     <button id="globalClose">Close</button>
   </div>
 </div>
@@ -893,7 +921,18 @@
     
   </div>
 </div>
+<div id="camDock">
+  <div id="camZoom">
+    <button id="camIn" title="Zoom in">＋</button>
+    <button id="camOut" title="Zoom out">－</button>
+    <button id="camFit" title="Back to 1×">1×</button>
+    <div id="camReadout">100%</div>
+  </div>
+  <button id="camToggle" title="Camera — Fit / World">⤢</button>
+</div>
+
 <div id="toast">Saved ✓</div>
+
 
 <script>
 
@@ -1151,12 +1190,6 @@ function loadCats(){
     return !!(l && l.terminal);
   }
 
-  function levelIsTerminal(catId, p){
-    const c = CATS.find(k=>k.id===catId);
-    const l = c ? levelById(c, p) : null;
-    return !!(l && l.terminal);
-  }
-
 
   function renderDetailCounts(c){
     if(!c) return;
@@ -1344,8 +1377,9 @@ function loadCats(){
 
 
   // ---------- DETAIL ----------
-  function openCat(c){
+   function openCat(c){
        document.getElementById('fab').style.display = 'none';
+    document.body.classList.add('in-detail');
     currentCat = c;
     syncLaneBreadth();   // E3: per-category lane breadth (6+ levels → horizontal scroll lanes)
     document.getElementById('viewLabel').textContent = `Inside: ${c.name}`;
@@ -1681,11 +1715,13 @@ notesList.addEventListener('dragend', ()=>{
     if(z && levelById(currentCat, z)) openCap(z);      // registry-valid ids only
   });
 
-  document.getElementById('backBtn').onclick = ()=>{
+   document.getElementById('backBtn').onclick = ()=>{
     document.getElementById('fab').style.display = '';
     closeSettings();
+    document.body.classList.remove('in-detail');
     detailEl.classList.remove('show');
     spaceEl.style.display='flex';
+    camLayout();
     requestAnimationFrame(()=> spaceEl.style.opacity=1);
     currentCat=null;
     document.getElementById('viewLabel').textContent = 'Category Space — click any card to open its notes';
@@ -2372,7 +2408,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
 
   // ---------- SYNC PHASE 1: EXPORT / IMPORT ----------
   function exportBackup(){
-        const payload = { schema: 6, exportedAt: new Date().toISOString(),
+             const payload = { schema: 7, exportedAt: new Date().toISOString(),
                       cats: CATS, notes: notes, settings: settings };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -2543,7 +2579,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
       exportBackup();
       return;
     }
-       const payload = { schema: 6, exportedAt: new Date().toISOString(),
+       const payload = { schema: 7, exportedAt: new Date().toISOString(),
                       cats: CATS, notes: notes, settings: settings };
     const fname = 'snapnote-backup-' + new Date().toISOString().slice(0,10) + '.json';
     const file = new File([JSON.stringify(payload, null, 2)], fname.replace('.json', '.txt'), { type: 'text/plain' });
@@ -2552,7 +2588,91 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
       .catch(err=>{ if(err && err.name !== 'AbortError') toast('Share failed — downloading instead'), exportBackup(); });
   }
   document.getElementById('rowShare').onclick = shareBackup;
-   renderSpace();
+
+  // ---------- STAGE B · B1 — ZOOM CAMERA (v85-dev) ----------
+  // CSS transform camera on #world: 0.25x–3x, focal-point zoom, two modes.
+  // Fit   = the auto-fit home (camera asleep, 1x).
+  // World = camera on; zoom is remembered across reloads (settings.zoom).
+  const worldEl = document.getElementById('world');
+  const camToggle = document.getElementById('camToggle');
+  const camReadout = document.getElementById('camReadout');
+  const CAM_MIN = 0.25, CAM_MAX = 3;
+  let camZ = 1;
+
+  function camMode(){ return settings.zoomMode === 'world' ? 'world' : 'fit'; }
+  function camLayout(){ worldEl.style.width = spaceEl.clientWidth + 'px'; }
+  function camPaint(){
+    camZ = Math.min(CAM_MAX, Math.max(CAM_MIN, camZ));
+    worldEl.style.transform = (camMode() === 'world') ? 'scale(' + camZ + ')' : '';
+    document.body.classList.toggle('cam-world', camMode() === 'world');
+    camToggle.textContent = camMode() === 'world' ? '⤡' : '⤢';
+    camToggle.title = camMode() === 'world' ? 'Camera — World (tap for Fit)' : 'Camera — Fit (tap to enter World)';
+    camToggle.classList.toggle('pulse', !settings.zoomSeen);
+    if(camReadout) camReadout.textContent = Math.round(camZ * 100) + '%';
+  }
+  function camSetZoom(nz, cx, cy){
+    if(camMode() !== 'world') return;
+    nz = Math.min(CAM_MAX, Math.max(CAM_MIN, nz));
+    if(Math.abs(nz - camZ) < 0.001) return;
+    if(cx === undefined){ cx = spaceEl.clientWidth / 2; cy = spaceEl.clientHeight / 2; }
+    const wx = (spaceEl.scrollLeft + cx) / camZ;   // content point under the focal cursor, before
+    const wy = (spaceEl.scrollTop + cy) / camZ;
+    camZ = nz;
+    camPaint();
+    spaceEl.scrollLeft = wx * camZ - cx;           // ...same point under the cursor, after
+    spaceEl.scrollTop = wy * camZ - cy;
+    settings.zoom = camZ; saveSettings();
+  }
+  function camReset(){ camZ = 1; camPaint(); spaceEl.scrollLeft = 0; spaceEl.scrollTop = 0; settings.zoom = 1; saveSettings(); }
+  function camToggleMode(){
+    const next = (camMode() === 'world') ? 'fit' : 'world';
+    settings.zoomMode = next;
+    settings.zoomSeen = true;                 // pulse retires after the first deliberate tap
+    saveSettings();
+    if(next === 'world'){ camZ = (typeof settings.zoom === 'number') ? settings.zoom : 1; }   // World remembers
+    else { camZ = 1; spaceEl.scrollLeft = 0; spaceEl.scrollTop = 0; settings.zoom = 1; saveSettings(); }  // Fit resets
+    camPaint();
+  }
+  camToggle.onclick = camToggleMode;
+  document.getElementById('camIn').onclick = ()=> camSetZoom(camZ * 1.25);
+  document.getElementById('camOut').onclick = ()=> camSetZoom(camZ / 1.25);
+  document.getElementById('camFit').onclick = ()=> camReset();
+
+  // wheel + pinch: Ctrl/⌘ + wheel (also trackpad pinch) zooms about the cursor; plain wheel still scrolls.
+  spaceEl.addEventListener('wheel', e=>{
+    if(camMode() !== 'world' || !(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    const r = spaceEl.getBoundingClientRect();
+    camSetZoom(camZ * Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+
+  // two-finger pinch (phones/tablets): finger distance scales the camera about the pinch midpoint.
+  let pinchStart = null;
+  spaceEl.addEventListener('touchstart', e=>{
+    if(camMode() !== 'world') return;
+    if(e.touches.length === 2){
+      const a = e.touches[0], b = e.touches[1];
+      pinchStart = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: camZ };
+    } else pinchStart = null;
+  }, { passive: true });
+  spaceEl.addEventListener('touchmove', e=>{
+    if(camMode() !== 'world' || !pinchStart || e.touches.length !== 2) return;
+    e.preventDefault();
+    const a = e.touches[0], b = e.touches[1];
+    const r = spaceEl.getBoundingClientRect();
+    camSetZoom(pinchStart.z * (Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinchStart.d),
+               (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
+  }, { passive: false });
+  spaceEl.addEventListener('touchend', e=>{ if(e.touches.length < 2) pinchStart = null; }, { passive: true });
+  spaceEl.addEventListener('touchcancel', ()=>{ pinchStart = null; }, { passive: true });
+
+  window.addEventListener('resize', ()=>{ camLayout(); });
+  camLayout();
+  camZ = (camMode() === 'world' && typeof settings.zoom === 'number') ? Math.min(CAM_MAX, Math.max(CAM_MIN, settings.zoom)) : 1;
+  camPaint();
+
+  renderSpace();
+
 </script>
 <script>
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
