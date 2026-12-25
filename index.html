@@ -619,7 +619,9 @@
                background: var(--panel2); color: var(--accent); font-size: 24px; font-weight: 700; cursor: pointer;
                display: flex; align-items: center; justify-content: center; line-height: 1; padding: 0;
                transition: transform .15s, border-color .15s; }
-  #camToggle:hover { transform: scale(1.06); border-color: var(--accent); }
+   #camToggle:hover { transform: scale(1.06); border-color: var(--accent); }
+  #camToggle svg { width: 22px; height: 22px; display: block; }   /* glyph → SVG: reliable centering on Android fonts */
+  #camToggle { font-size: 0; }   /* the text character is retired */
   #camToggle.pulse { animation: camPulse 1.7s ease-in-out infinite; }
   @keyframes camPulse {
     0%, 100% { box-shadow: 0 0 0 0 rgba(109,74,255,0); }
@@ -929,7 +931,7 @@
     <button id="camFit" title="Back to 1×">1×</button>
     <div id="camReadout">100%</div>
   </div>
-  <button id="camToggle" title="Camera — Fit / World">⤢</button>
+   <button id="camToggle" title="Camera — Fit / World"></button>
 </div>
 
 <div id="toast">Saved ✓</div>
@@ -2601,12 +2603,14 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
   let camZ = 1;
 
   function camMode(){ return settings.zoomMode === 'world' ? 'world' : 'fit'; }
+  const CAM_ICO_OUT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15 L4 20 M4 20 h5 M4 20 v-5 M15 9 L20 4 M20 4 h-5 M20 4 v5"/></svg>';
+  const CAM_ICO_IN  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4 L9 9 M9 9 H4 M9 9 V4 M20 20 L15 15 M15 15 H20 M15 15 V20"/></svg>';
   function camLayout(){ worldEl.style.width = spaceEl.clientWidth + 'px'; }
   function camPaint(){
     camZ = Math.min(CAM_MAX, Math.max(CAM_MIN, camZ));
     worldEl.style.transform = (camMode() === 'world') ? 'scale(' + camZ + ')' : '';
     document.body.classList.toggle('cam-world', camMode() === 'world');
-    camToggle.textContent = camMode() === 'world' ? '⤡' : '⤢';
+       camToggle.innerHTML = camMode() === 'world' ? CAM_ICO_IN : CAM_ICO_OUT;
     camToggle.title = camMode() === 'world' ? 'Camera — World (tap for Fit)' : 'Camera — Fit (tap to enter World)';
     camToggle.classList.toggle('pulse', !settings.zoomSeen);
     if(camReadout) camReadout.textContent = Math.round(camZ * 100) + '%';
