@@ -604,7 +604,7 @@
   /* ---------- STAGE B · B1 — ZOOM CAMERA (v85-dev) ---------- */
   #space { display: block; }                              /* camera world: #world carries the origin */
   #world { transform-origin: 0 0; width: 100%; will-change: transform; }
-  body.cam-world #space { touch-action: pan-x pan-y; }    /* two-finger pinch belongs to the camera */
+    #space { touch-action: pan-x pan-y; }                   /* pinch belongs to the camera in World; in Fit it's swallowed — no browser page zoom (T12) */
   body.in-detail #camDock { display: none; }
   #camDock { position: fixed; right: 18px; bottom: 18px; z-index: 30;
              display: flex; flex-direction: column; align-items: center; gap: 8px; }
@@ -2656,6 +2656,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     } else pinchStart = null;
   }, { passive: true });
   spaceEl.addEventListener('touchmove', e=>{
+    if(e.touches.length === 2 && camMode() !== 'world'){ e.preventDefault(); return; }   // T12: Fit ignores pinch — no page zoom
     if(camMode() !== 'world' || !pinchStart || e.touches.length !== 2) return;
     e.preventDefault();
     const a = e.touches[0], b = e.touches[1];
@@ -2664,7 +2665,8 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
                (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
   }, { passive: false });
   spaceEl.addEventListener('touchend', e=>{ if(e.touches.length < 2) pinchStart = null; }, { passive: true });
-  spaceEl.addEventListener('touchcancel', ()=>{ pinchStart = null; }, { passive: true });
+   spaceEl.addEventListener('touchcancel', ()=>{ pinchStart = null; }, { passive: true });
+  grid.addEventListener('touchmove', e=>{ if(e.touches.length === 2 && camMode() !== 'world') e.preventDefault(); }, { passive: false });
 
   window.addEventListener('resize', ()=>{ camLayout(); });
   camLayout();
