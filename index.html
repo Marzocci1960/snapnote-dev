@@ -2812,7 +2812,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     function camTiltFac(){
     /* B3.10 — empirical tilt curve for plane-pan gain, relative to the tuned base:
        30° → +9% faster · 50° → −7% slower (linear between). */
-    return .9 - ((settings.tilt || 0) - 30) * 0.015;
+    return .8 - ((settings.tilt || 0) - 30) * 0.015;
   }
 
 
