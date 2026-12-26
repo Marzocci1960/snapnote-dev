@@ -634,11 +634,7 @@
   @media (prefers-reduced-motion: reduce){ #camToggle.pulse { animation: none; } }
 
   /* ---------- STAGE B · B2 — PITCH (v86-dev) ---------- */
-  body.cam-pitch #space { perspective: 1600px; perspective-origin: 50% 50%; }   /* phones: on-screen vanishing point — no pole swing */
-  @media (min-width: 701px){
-    body.cam-pitch #space { perspective: none; }
-    body.cam-pitch #world { perspective: 4200px; perspective-origin: 50% 0px; }   /* B3.7: near-parallel lens — sideways pan slides, no fan; pivot sits at the map top edge */
-  }
+  body.cam-pitch #world { perspective: 4200px; perspective-origin: 50% 0px; }   /* B4.2: one lens on both continents — 1:1 pan and an accurate X clamp */
   body.cam-pitch #world { transform-style: preserve-3d; }
   body.cam-pitch #grid  { transform-origin: 50% 0; transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
   body.cam-pitch .cat   { transform-style: preserve-3d; overflow: visible; }   /* B4: unclipped so the bar can rise in Z */
@@ -2847,8 +2843,13 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
 
   // wheel: Alt = tilt · Ctrl/⌘ (or trackpad pinch) = zoom-to-cursor · plain = pan (World has no native scroll)
   spaceEl.addEventListener('wheel', e=>{
-    if(camMode() !== 'world'){
-      if(e.ctrlKey || e.metaKey) e.preventDefault();   // B4.1: Fit swallows Ctrl/⌘+wheel — no browser page zoom
+     if(camMode() !== 'world'){
+      if(e.ctrlKey || e.metaKey){
+        e.preventDefault();
+        camToggleMode();                               // B4.3: card zoom is a camera act — enter World first
+        const r = spaceEl.getBoundingClientRect();
+        camSetZoom(camZ * Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top);
+      }
       return;                                          // plain wheel still scrolls natively
     }
     e.preventDefault();
