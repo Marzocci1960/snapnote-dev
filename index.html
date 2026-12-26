@@ -2828,7 +2828,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     camX = panDrag.cx + (e.clientX - panDrag.x);
     if((settings.tilt || 0) > 0){
       const c = Math.max(0.35, Math.cos((settings.tilt || 0) * Math.PI / 180));
-      camPY = panDrag.cpy + ((e.clientY - panDrag.y) / c) * 1.0 / camZ;   /* B3.9: / camZ — plane pan tracks the cursor at any zoom */
+      camPY = panDrag.cpy + ((e.clientY - panDrag.y) / c) * .5 / camZ;   /* B3.9: / camZ — plane pan tracks the cursor at any zoom */
       camTiltPaint();
     } else camY = panDrag.cy + (e.clientY - panDrag.y);
     camApply();
@@ -2871,7 +2871,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
       camX = panTouch.cx + dx;
       if((settings.tilt || 0) > 0){
         const c = Math.max(0.35, Math.cos((settings.tilt || 0) * Math.PI / 180));
-          camPY = panTouch.cpy + (dy / c) * 1.0 / camZ;   // B3.9: / camZ — plane pan tracks the finger at any zoom
+          camPY = panTouch.cpy + (dy / c) * .75 / camZ;   // B3.9: / camZ — plane pan tracks the finger at any zoom
         camTiltPaint();
       } else camY = panTouch.cy + dy;
       camApply();
