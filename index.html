@@ -634,7 +634,11 @@
   @media (prefers-reduced-motion: reduce){ #camToggle.pulse { animation: none; } }
 
   /* ---------- STAGE B · B2 — PITCH (v86-dev) ---------- */
-  body.cam-pitch #space { perspective: 1600px; perspective-origin: 50% 50%; }   /* B3.4: vanishing point pinned to screen centre — plane-pan crawls instead of swinging on a pole */
+  body.cam-pitch #space { perspective: 1600px; perspective-origin: 50% 50%; }   /* phones: on-screen vanishing point — no pole swing */
+  @media (min-width: 701px){
+    body.cam-pitch #space { perspective: none; }
+    body.cam-pitch #world { perspective: 1800px; perspective-origin: 50% 40%; }   /* B3.5: SPX old setting restored — x pan tracks the cursor 1:1 */
+  }
   body.cam-pitch #world { transform-style: preserve-3d; }
   body.cam-pitch #grid  { transform-origin: 50% 0; transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
   body.cam-pitch .cat   { transform-style: preserve-3d; overflow: visible; }
@@ -2663,7 +2667,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
   function camClamp(){
     const sr = spaceEl.getBoundingClientRect();
     const gr = grid.getBoundingClientRect();
-    const sx = Math.min(sr.width * 0.35, 160), sy = Math.min(sr.height * 0.35, 160);
+    const sx = Math.min(sr.width * 0.18, 80), sy = Math.min(sr.height * 0.18, 80);   // B3.5: smaller keep-visible strip → pan reaches the outer card edges
     if(gr.left  > sr.right - sx) camX -= gr.left - (sr.right - sx);
     else if(gr.right < sr.left + sx) camX += (sr.left + sx) - gr.right;
     if(gr.top   > sr.bottom - sy) camY -= gr.top - (sr.bottom - sy);
@@ -2864,7 +2868,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
       camX = panTouch.cx + dx;
       if((settings.tilt || 0) > 0){
         const c = Math.max(0.35, Math.cos((settings.tilt || 0) * Math.PI / 180));
-        camPY = panTouch.cpy + dy / c;
+        camPY = panTouch.cpy + (dy / c) * 1.35;   // B3.5: phones — snappier plane pan
         camTiltPaint();
       } else camY = panTouch.cy + dy;
       camApply();
