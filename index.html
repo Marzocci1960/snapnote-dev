@@ -2807,12 +2807,12 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
 
 
 
-//drag speed ratio tuner
+//drag speed ratio tuner raise 1st number to speed drag, raise second number to speed drag on lower tilts vs higher tilt
 
     function camTiltFac(){
     /* B3.10 — empirical tilt curve for plane-pan gain, relative to the tuned base:
        30° → +9% faster · 50° → −7% slower (linear between). */
-    return 1.09 - ((settings.tilt || 0) - 30) * 0.008;
+    return 1.09 - ((settings.tilt || 0) - 30) * 0.02;
   }
 
 
