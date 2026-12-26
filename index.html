@@ -2637,7 +2637,6 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
   function camMode(){ return settings.zoomMode === 'world' ? 'world' : 'fit'; }
   function camLayout(){ worldEl.style.width = spaceEl.clientWidth + 'px'; }
   function camPlace(){
-  function camPlace(){
     worldEl.style.transform = 'translate(' + Math.round(camX) + 'px,' + Math.round(camY) + 'px) scale(' + camZ + ')';
   }
   function camMetrics(){
