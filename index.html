@@ -2828,7 +2828,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     camX = panDrag.cx + (e.clientX - panDrag.x);
     if((settings.tilt || 0) > 0){
       const c = Math.max(0.35, Math.cos((settings.tilt || 0) * Math.PI / 180));
-      camPY = panDrag.cpy + ((e.clientY - panDrag.y) / c) * 1.4;   /* B3.8: SPX plane-pan gain (tilted only) */
+      camPY = panDrag.cpy + ((e.clientY - panDrag.y) / c) * 1.6;   /* B3.8: SPX plane-pan gain (tilted only) */
       camTiltPaint();
     } else camY = panDrag.cy + (e.clientY - panDrag.y);
     camApply();
@@ -2871,7 +2871,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
       camX = panTouch.cx + dx;
       if((settings.tilt || 0) > 0){
         const c = Math.max(0.35, Math.cos((settings.tilt || 0) * Math.PI / 180));
-             camPY = panTouch.cpy + (dy / c) * 1.65;   // B3.8: phones — plane pan toned down
+             camPY = panTouch.cpy + (dy / c) * 1.4;   // B3.8: phones — plane pan toned down
         camTiltPaint();
       } else camY = panTouch.cy + dy;
       camApply();
