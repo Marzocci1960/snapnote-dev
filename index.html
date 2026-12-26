@@ -2794,6 +2794,41 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     camApply();
   }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+//drag speed ratio tuner
+
+    function camTiltFac(){
+    /* B3.10 — empirical tilt curve for plane-pan gain, relative to the tuned base:
+       30° → +9% faster · 50° → −7% slower (linear between). */
+    return 1.09 - ((settings.tilt || 0) - 30) * 0.008;
+  }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   // wheel: Alt = tilt · Ctrl/⌘ (or trackpad pinch) = zoom-to-cursor · plain = pan (World has no native scroll)
   spaceEl.addEventListener('wheel', e=>{
     if(camMode() !== 'world') return;         // Fit: the browser scrolls as always
@@ -2828,7 +2863,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     camX = panDrag.cx + (e.clientX - panDrag.x);
     if((settings.tilt || 0) > 0){
       const c = Math.max(0.35, Math.cos((settings.tilt || 0) * Math.PI / 180));
-      camPY = panDrag.cpy + ((e.clientY - panDrag.y) / c) * .5 / camZ;   /* B3.9: / camZ — plane pan tracks the cursor at any zoom */
+      camPY = panDrag.cpy + ((e.clientY - panDrag.y) / c) * 0.8 / camZ * camTiltFac();   /* B3.10: tilt-curved gain */
       camTiltPaint();
     } else camY = panDrag.cy + (e.clientY - panDrag.y);
     camApply();
@@ -2871,7 +2906,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
       camX = panTouch.cx + dx;
       if((settings.tilt || 0) > 0){
         const c = Math.max(0.35, Math.cos((settings.tilt || 0) * Math.PI / 180));
-          camPY = panTouch.cpy + (dy / c) * .75 / camZ;   // B3.9: / camZ — plane pan tracks the finger at any zoom
+        camPY = panTouch.cpy + (dy / c) * 1.65 / camZ * camTiltFac();   /* B3.10: tilt-curved gain */
         camTiltPaint();
       } else camY = panTouch.cy + dy;
       camApply();
