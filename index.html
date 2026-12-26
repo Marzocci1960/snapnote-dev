@@ -641,14 +641,20 @@
   }
   body.cam-pitch #world { transform-style: preserve-3d; }
   body.cam-pitch #grid  { transform-origin: 50% 0; transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
-  body.cam-pitch .cat   { transform-style: preserve-3d; overflow: hidden; border-radius: 6% / 9.5%; }
-  .mtns { position: absolute; inset: 0; pointer-events: none; transform-style: preserve-3d; z-index: 3; }
-  .mtnCol { position: absolute; bottom: 12%; width: clamp(7px, 2.6cqw, 13px);
-            transform-origin: 50% 100%; transform: translateX(-50%) rotateX(-90deg);
-            display: flex; flex-direction: column-reverse; overflow: hidden;
-            border-radius: 4px 4px 0 0; box-shadow: 0 0 12px rgba(0,0,0,.5); }
-  .mtnSeg { flex: 1 1 0; min-height: 3px; }
-  @media (max-width: 700px){ .mtnCol { box-shadow: none; } }   /* UPP lightweight variant */
+  body.cam-pitch .cat   { transform-style: preserve-3d; overflow: visible; }   /* B4: unclipped so the bar can rise in Z */
+
+  /* ---------- STAGE B · B4 — 3D HEALTH BAR (v88-dev) ---------- */
+  .h3bar { --th: 12px; position: absolute; left: 6%; right: 6%; bottom: 0; height: var(--th);
+           pointer-events: none; transform-style: preserve-3d; }
+  .h3slice { position: absolute; bottom: 0; height: var(--th); transform-style: preserve-3d; }
+  .h3slice > div { position: absolute; }
+  .h3cap   { inset: 0; transform: translateZ(var(--h)); background: color-mix(in srgb, var(--c) 90%, white); }
+  .h3south { left: 0; width: 100%; bottom: 0; height: var(--h); transform-origin: 50% 100%;
+             transform: rotateX(-90deg); background: var(--c); }
+  .h3west  { left: 0; bottom: 0; width: var(--th); height: var(--h); transform-origin: 0 100%;
+             transform: rotateY(-90deg); background: color-mix(in srgb, var(--c) 60%, black); }
+  .h3east  { right: 0; bottom: 0; width: var(--th); height: var(--h); transform-origin: 100% 100%;
+             transform: rotateY(90deg); background: color-mix(in srgb, var(--c) 60%, black); }
 </style>
 
   @media (prefers-reduced-motion: reduce){ #camToggle.pulse { animation: none; } }
@@ -843,7 +849,7 @@
       </div>
       <div class="status" id="shareStatus">share</div>
     </div>
-    <div class="subhead" style="text-align:center; margin:14px 0 0;">HEAVY era · Stage B · Zoom camera · v87-dev</div>
+    <div class="subhead" style="text-align:center; margin:14px 0 0;">HEAVY era · Stage B · 3D bar · v88-dev</div>
     <button id="globalClose">Close</button>
   </div>
 </div>
@@ -1334,7 +1340,7 @@ function loadCats(){
 
 
         
-        if((settings.tilt || 0) > 0 && camMode() === 'world') buildMountains(el, cnts, total);
+         if((settings.tilt || 0) > 0 && camMode() === 'world') buildBar(el, cnts, total);
       grid.appendChild(el);
   });
     const add = document.createElement('div');
@@ -2739,24 +2745,29 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     if((prev === 0) !== (settings.tilt === 0)) renderSpace();   // slabs appear/disappear on the flat↔pitched crossing
     if(commit) saveSettings();
   }
-  function buildMountains(el, cnts, total){
+  // ---------- B4 — 3D health bar: one box per level, full-width equal slices, bottom strip ----------
+  // X = slice width across the card · Y = fixed plank thickness · Z = height ∝ notes (global unit, capped).
+  function buildBar(el, cnts, total){
     if(!total) return;
     const wrap = document.createElement('div');
-    wrap.className = 'mtns';
-    const live = cnts.filter(e => e.n > 0);
-    const unit = Math.max(6, Math.min(18, 110 / Math.max(total, 1)));
-    const col = document.createElement('div');
-    col.className = 'mtnCol';
-    col.style.left = '78%';
-    col.style.height = Math.min(120, total * unit) + 'px';
-    live.forEach(e=>{
-      const seg = document.createElement('div');
-      seg.className = 'mtnSeg';
-      seg.style.flexGrow = e.n;
-      seg.style.background = (settings.ringStyle === 'muted') ? dimHex(e.l.color) : e.l.color;
-      col.appendChild(seg);
+    wrap.className = 'h3bar';
+    const n = cnts.length;
+    const UNIT = 6, CAP = 36;                      // tunables: px per note · max rise in Z
+    cnts.forEach((e, i)=>{
+      if(!e.n) return;                             // empty level keeps its slot, draws no box
+      const sl = document.createElement('div');
+      sl.className = 'h3slice';
+      sl.style.left  = (i * 100 / n) + '%';        // equal slices, registry order
+      sl.style.width = (100 / n) + '%';
+      sl.style.setProperty('--c', (settings.ringStyle === 'muted') ? dimHex(e.l.color) : e.l.color);
+      sl.style.setProperty('--h', Math.min(CAP, Math.max(4, e.n * UNIT)) + 'px');
+      ['h3cap', 'h3south', 'h3west', 'h3east'].forEach(cl=>{
+        const f = document.createElement('div');
+        f.className = cl;
+        sl.appendChild(f);
+      });
+      wrap.appendChild(sl);
     });
-    wrap.appendChild(col);
     el.appendChild(wrap);
   }
   document.getElementById('camPitch').onclick = ()=>{
