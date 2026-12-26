@@ -2771,8 +2771,9 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     const cur = settings.tilt || 0;
     camTiltSet(cur === 0 ? 30 : (cur < 45 ? 50 : 0), true);
   };
-  function camToggleMode(){
+   function camToggleMode(){
     const next = (camMode() === 'world') ? 'fit' : 'world';
+    fitZ = 1; grid.style.zoom = '';           // B4.4: Fit zoom never leaks into the camera (and Fit comes back at 1×)
     settings.zoomMode = next;
     settings.zoomSeen = true;                 // pulse retires after the first deliberate tap
     saveSettings();
@@ -2834,7 +2835,20 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
 
 
 
-
+  // B4.4 — Fit-mode card zoom: Ctrl/⌘+wheel scales #grid only (header, FAB, dock untouched).
+  // CSS zoom changes layout, so the native scrollbars follow; anchor stays under the cursor.
+  let fitZ = 1;
+  function fitZoomBy(f, cx, cy){
+    const nz = Math.min(2.5, Math.max(0.5, fitZ * f));
+    if(Math.abs(nz - fitZ) < 0.002) return;
+    if(cx === undefined){ cx = spaceEl.clientWidth / 2; cy = spaceEl.clientHeight / 2; }
+    const wx = (spaceEl.scrollLeft + cx) / fitZ;
+    const wy = (spaceEl.scrollTop + cy) / fitZ;
+    fitZ = nz;
+    grid.style.zoom = (Math.abs(fitZ - 1) < 0.002) ? '' : fitZ;
+    spaceEl.scrollLeft = wx * fitZ - cx;
+    spaceEl.scrollTop  = wy * fitZ - cy;
+  }
 
 
 
@@ -2846,9 +2860,8 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
      if(camMode() !== 'world'){
       if(e.ctrlKey || e.metaKey){
         e.preventDefault();
-        camToggleMode();                               // B4.3: card zoom is a camera act — enter World first
         const r = spaceEl.getBoundingClientRect();
-        camSetZoom(camZ * Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top);
+        fitZoomBy(Math.exp(-e.deltaY * 0.0025), e.clientX - r.left, e.clientY - r.top);   // B4.4: card zoom inside Fit — no World switch
       }
       return;                                          // plain wheel still scrolls natively
     }
