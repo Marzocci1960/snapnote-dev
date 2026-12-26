@@ -2961,11 +2961,10 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
   window.addEventListener('resize', ()=>{ camLayout(); camApply(); });
   camLayout();
   renderSpace();
-  if(camMode() === 'world'){
-    camZ = (typeof settings.zoom === 'number') ? Math.min(CAM_MAX, Math.max(CAM_MIN, settings.zoom)) : 1;
-    camHome();
-  }
+  camZ = 1;                                   // B4.5: refresh always opens at 1× — all cards visible at the chosen column count
+  camHome();                                  // pan home (centred, top at the safe line)
   camApply();
+  if(settings.zoom !== 1){ settings.zoom = 1; saveSettings(); }
 
 </script>
 <script>
