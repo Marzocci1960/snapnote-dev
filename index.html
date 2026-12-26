@@ -2847,7 +2847,10 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
 
   // wheel: Alt = tilt · Ctrl/⌘ (or trackpad pinch) = zoom-to-cursor · plain = pan (World has no native scroll)
   spaceEl.addEventListener('wheel', e=>{
-    if(camMode() !== 'world') return;         // Fit: the browser scrolls as always
+    if(camMode() !== 'world'){
+      if(e.ctrlKey || e.metaKey) e.preventDefault();   // B4.1: Fit swallows Ctrl/⌘+wheel — no browser page zoom
+      return;                                          // plain wheel still scrolls natively
+    }
     e.preventDefault();
     if(e.altKey){ camTiltSet((settings.tilt || 0) - e.deltaY * 0.05, true); return; }
     if(e.ctrlKey || e.metaKey){
@@ -2857,7 +2860,8 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     }
       camPanBy(-e.deltaX, -e.deltaY);
   }, { passive: false });
-
+  // B4.1 — Ctrl/⌘+wheel anywhere over the app is ours, never the browser's page zoom
+  document.addEventListener('wheel', e=>{ if(e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false });
   // mouse grab-pan on the background (cards keep their own click meaning)
   let panDrag = null;
 
