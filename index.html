@@ -634,7 +634,7 @@
   @media (prefers-reduced-motion: reduce){ #camToggle.pulse { animation: none; } }
 
   /* ---------- STAGE B · B2 — PITCH (v86-dev) ---------- */
-  body.cam-pitch #space { perspective: 1800px; perspective-origin: 50% 50%; }   /* B3.1: centred vanishing point, longer lens — pan no longer balloons the bottom cards */
+  body.cam-pitch #world { perspective: 1800px; perspective-origin: 50% 40%; }   /* B3.2: vanishing point travels with the map — pan stays rigid */
   body.cam-pitch #world { transform-style: preserve-3d; }
   body.cam-pitch #grid  { transform-origin: 50% 0; transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
   body.cam-pitch .cat   { transform-style: preserve-3d; overflow: visible; }
@@ -2637,22 +2637,37 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
   function camMode(){ return settings.zoomMode === 'world' ? 'world' : 'fit'; }
   function camLayout(){ worldEl.style.width = spaceEl.clientWidth + 'px'; }
   function camPlace(){
+  function camPlace(){
     worldEl.style.transform = 'translate(' + Math.round(camX) + 'px,' + Math.round(camY) + 'px) scale(' + camZ + ')';
   }
+  function camMetrics(){
+    // B3.2 — pan limits from LAYOUT maths. The measured (getBoundingClientRect) box is the pitched
+    // projection: it comes out smaller than the viewport, which fired the centre-every-frame branch
+    // and made the map run opposite the finger; and it includes the grid padding, so card edges
+    // never reached the screen edge.
+    const cs = getComputedStyle(grid);
+    const px = k => parseFloat(cs[k]) || 0;
+    const t = (settings.tilt || 0) * Math.PI / 180;
+    return {
+      W: worldEl.offsetWidth, H: worldEl.offsetHeight,
+      padL: px('paddingLeft'), padR: px('paddingRight'),
+      padT: px('paddingTop'),  padB: px('paddingBottom'),
+      cosT: Math.max(0.35, Math.cos(t))            // pitch foreshortens Y
+    };
+  }
   function camClamp(){
-    // B3.1 — clamp against the PROJECTED grid box. Pitched, the grid is shorter on screen than its
-    // layout height; the old offsetWidth/offsetHeight clamp stole pan range and mis-centred the world.
-    const sr = spaceEl.getBoundingClientRect();
-    const gr = grid.getBoundingClientRect();
-    if(gr.width <= sr.width) camX += (sr.left + sr.width/2) - (gr.left + gr.width/2);
-    else if(gr.left > sr.left) camX -= (gr.left - sr.left);
-    else if(gr.right < sr.right) camX += (sr.right - gr.right);
-    if(gr.height <= sr.height) camY += (sr.top + sr.height/2) - (gr.top + gr.height/2);
-    else if(gr.top > sr.top) camY -= (gr.top - sr.top);
-    else if(gr.bottom < sr.bottom) camY += (sr.bottom - gr.bottom);
+    const vw = spaceEl.clientWidth, vh = spaceEl.clientHeight;
+    const m = camMetrics();
+    const cL = m.padL * camZ,                     cR = (m.W - m.padR) * camZ;      // card box, screen px
+    const cT = m.padT * m.cosT * camZ,            cB = (m.H - m.padB) * m.cosT * camZ;
+    const cw = cR - cL, ch = cB - cT;
+    if(cw <= vw) camX = (vw - cw) / 2 - cL;                                   // narrower than screen → centre the cards
+    else camX = Math.min(-cL, Math.max(vw - cR, camX));                        // card edges can reach the screen edges
+    if(ch <= vh) camY = (vh - ch) / 2 - cT;
+    else camY = Math.min(-cT, Math.max(vh - cB, camY));
     camPlace();
   }
-  function camHome(){ camX = 0; camY = 0; camPlace(); camClamp(); }   // anchor top-left, then measurement centres/clamps
+  function camHome(){ camX = 0; camY = 0; camPlace(); camClamp(); }
   function camApply(){
     const on = (camMode() === 'world');
     if(on){ camPlace(); camClamp(); } else worldEl.style.transform = '';
