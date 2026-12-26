@@ -634,7 +634,7 @@
   @media (prefers-reduced-motion: reduce){ #camToggle.pulse { animation: none; } }
 
   /* ---------- STAGE B · B2 — PITCH (v86-dev) ---------- */
-  body.cam-pitch #space { perspective: 1200px; perspective-origin: 50% 25%; }
+  body.cam-pitch #space { perspective: 1800px; perspective-origin: 50% 50%; }   /* B3.1: centred vanishing point, longer lens — pan no longer balloons the bottom cards */
   body.cam-pitch #world { transform-style: preserve-3d; }
   body.cam-pitch #grid  { transform-origin: 50% 0; transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
   body.cam-pitch .cat   { transform-style: preserve-3d; overflow: visible; }
@@ -2636,19 +2636,26 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
 
   function camMode(){ return settings.zoomMode === 'world' ? 'world' : 'fit'; }
   function camLayout(){ worldEl.style.width = spaceEl.clientWidth + 'px'; }
-  function camClamp(){
-    const vw = spaceEl.clientWidth, vh = spaceEl.clientHeight;
-    const W = worldEl.offsetWidth * camZ, H = worldEl.offsetHeight * camZ;
-    camX = (W <= vw) ? (vw - W) / 2 : Math.min(0, Math.max(vw - W, camX));   // smaller than the screen → centre it
-    camY = (H <= vh) ? (vh - H) / 2 : Math.min(0, Math.max(vh - H, camY));
+  function camPlace(){
+    worldEl.style.transform = 'translate(' + Math.round(camX) + 'px,' + Math.round(camY) + 'px) scale(' + camZ + ')';
   }
-  function camHome(){ camX = (spaceEl.clientWidth - worldEl.offsetWidth * camZ) / 2; camY = 0; }   // centred across, top
+  function camClamp(){
+    // B3.1 — clamp against the PROJECTED grid box. Pitched, the grid is shorter on screen than its
+    // layout height; the old offsetWidth/offsetHeight clamp stole pan range and mis-centred the world.
+    const sr = spaceEl.getBoundingClientRect();
+    const gr = grid.getBoundingClientRect();
+    if(gr.width <= sr.width) camX += (sr.left + sr.width/2) - (gr.left + gr.width/2);
+    else if(gr.left > sr.left) camX -= (gr.left - sr.left);
+    else if(gr.right < sr.right) camX += (sr.right - gr.right);
+    if(gr.height <= sr.height) camY += (sr.top + sr.height/2) - (gr.top + gr.height/2);
+    else if(gr.top > sr.top) camY -= (gr.top - sr.top);
+    else if(gr.bottom < sr.bottom) camY += (sr.bottom - gr.bottom);
+    camPlace();
+  }
+  function camHome(){ camX = 0; camY = 0; camPlace(); camClamp(); }   // anchor top-left, then measurement centres/clamps
   function camApply(){
     const on = (camMode() === 'world');
-    if(on){
-      camClamp();
-      worldEl.style.transform = 'translate(' + Math.round(camX) + 'px,' + Math.round(camY) + 'px) scale(' + camZ + ')';
-    } else worldEl.style.transform = '';
+    if(on){ camPlace(); camClamp(); } else worldEl.style.transform = '';
     document.body.classList.toggle('cam-world', on);
     camToggle.innerHTML = on ? CAM_ICO_IN : CAM_ICO_OUT;
     camToggle.title = on ? 'Camera — World (tap for Fit)' : 'Camera — Fit (tap to enter World)';
@@ -2806,6 +2813,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     panMoved = 0;
   }, true);
 
+   grid.addEventListener('transitionend', ()=>{ if(camMode() === 'world') camClamp(); });   // B3.1: pitch animates .35s — re-clamp once it lands
   window.addEventListener('resize', ()=>{ camLayout(); camApply(); });
   camLayout();
   renderSpace();
