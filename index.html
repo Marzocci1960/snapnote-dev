@@ -2681,7 +2681,12 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
   function camHome(){
     camPY = 0; camY = 0;
     const m = camMetrics();
-    camX = (spaceEl.clientWidth - (m.padL + (m.W - m.padR)) * camZ) / 2;
+    const vw = spaceEl.clientWidth, vh = spaceEl.clientHeight;
+    camX = (vw - (m.padL + (m.W - m.padR)) * camZ) / 2;
+    const ch = camZ * ((m.H - m.padB) - m.padT) * m.cosT;   // projected card-box height
+    const topAt0 = camZ * m.padT * m.cosT;                   // where the card box lands at camY = 0
+    const safeTop = 130;                                     // header + FAB clearance
+    camY = Math.max(safeTop, (vh - ch) / 2) - topAt0;        // centre it, never start under the FAB   (B3.11)
     camPlace(); camClamp();
   }
 
