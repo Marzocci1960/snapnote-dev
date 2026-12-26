@@ -2786,7 +2786,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     camX += dx;
     if((settings.tilt || 0) > 0){
       const c = Math.max(0.35, Math.cos((settings.tilt || 0) * Math.PI / 180));
-      camPY += dy / c;                 // finger travel → travel along the tilted plane
+      camPY += (dy / c) / camZ;        // finger travel → travel along the tilted plane (zoom-compensated)
       camTiltPaint();
     } else {
       camY += dy;
@@ -2828,7 +2828,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
     camX = panDrag.cx + (e.clientX - panDrag.x);
     if((settings.tilt || 0) > 0){
       const c = Math.max(0.35, Math.cos((settings.tilt || 0) * Math.PI / 180));
-      camPY = panDrag.cpy + ((e.clientY - panDrag.y) / c) * 1.6;   /* B3.8: SPX plane-pan gain (tilted only) */
+      camPY = panDrag.cpy + ((e.clientY - panDrag.y) / c) * 1.4 / camZ;   /* B3.9: / camZ — plane pan tracks the cursor at any zoom */
       camTiltPaint();
     } else camY = panDrag.cy + (e.clientY - panDrag.y);
     camApply();
@@ -2871,7 +2871,7 @@ document.querySelectorAll('#estRow .estBtn').forEach(b=>{
       camX = panTouch.cx + dx;
       if((settings.tilt || 0) > 0){
         const c = Math.max(0.35, Math.cos((settings.tilt || 0) * Math.PI / 180));
-             camPY = panTouch.cpy + (dy / c) * 1.3;   // B3.8: phones — plane pan toned down
+          camPY = panTouch.cpy + (dy / c) * 1.65 / camZ;   // B3.9: / camZ — plane pan tracks the finger at any zoom
         camTiltPaint();
       } else camY = panTouch.cy + dy;
       camApply();
